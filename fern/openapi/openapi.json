@@ -2741,6 +2741,18 @@
             ],
             "title": "From Number Id",
             "description": "Specific phone number ID to call from; defaults to the agent's assigned number"
+          },
+          "speech_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech Language",
+            "description": "Language the person you are calling speaks, for this call ONLY, as a locale such as 'es-419' (Spanish), 'ar-SA' (Arabic), 'fr-FR' or 'en-US'. The agent listens and speaks in it, keeping its voice's gender with a native accent where one exists. Set it for any call not in the agent's own language; omitted, the agent's speech_language applies."
           }
         },
         "type": "object",
