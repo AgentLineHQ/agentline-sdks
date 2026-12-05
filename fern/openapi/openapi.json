@@ -1460,7 +1460,7 @@
           "Numbers"
         ],
         "summary": "Provision",
-        "description": "Buy a US or Canadian phone number for your AI agent.\n\nBuys a real +1 number from the carrier, attaches it to the agent and\nuses an included subscription number, or charges $3.00 to the wallet. Once attached, the agent can make\noutbound calls and answers inbound calls on this number. Existing numbers retain their carrier.\nEach agent can have only one active number.\n\nFree trial: an account that has never paid gets its first local number\nfree (cost 0, trial true, trial_ends_at). That purchase starts a 7-day\ntrial with 10 call minutes and 10 SMS. The number stays with the account\nafter a top-up or plan purchase, or when the balance covers the monthly\nnumber fee as the trial ends (the fee is charged then); otherwise it is\ndetached from the account when the trial ends.\n\nPrerequisites: an agent from create_agent with no active number (each\nagent has at most one; a second purchase returns HTTP 409), plus the\ntrial's free number, a remaining subscription number allowance or $3.00 in\nthe wallet (HTTP 402 otherwise; see get_account_balance).\n\nReturns the number's id (num_..., used by release_phone_number and as\nfrom_number_id), phone_number, country, number_type, status, cost,\nbalance_remaining and a private number card link (card_url,\ncard_image_url, card_url_expires_at). After the purchase, tell the human\nabout the card: card_message says what to pass on. If the account has an\nowner email, the card link is also emailed there.",
+        "description": "Buy a US + Canada or UK phone number for your AI agent.\n\nBuys a real number from the carrier (+1 for country \"US\" or \"CA\", a +44 7\nmobile number for \"GB\"), attaches it to the agent and\nuses an included subscription number, or charges $3.00 to the wallet. Once attached, the agent can make\noutbound calls, answers inbound calls and sends and receives SMS on this number. Existing numbers retain their carrier.\nEach agent can have only one active number. UK numbers are always\nmobile numbers with no area code choice: number_type \"tollfree\" is refused\nand area_code and pattern are ignored for them.\n\nFree trial: an account that has never paid gets its first local US or Canada number\nfree (cost 0, trial true, trial_ends_at). That purchase starts a 7-day\ntrial with 10 call minutes and 10 SMS. The number stays with the account\nafter a top-up or plan purchase, or when the balance covers the monthly\nnumber fee as the trial ends (the fee is charged then); otherwise it is\ndetached from the account when the trial ends.\n\nPrerequisites: an agent from create_agent with no active number (each\nagent has at most one; a second purchase returns HTTP 409), plus the\ntrial's free number, a remaining subscription number allowance or $3.00 in\nthe wallet (HTTP 402 otherwise; see get_account_balance).\n\nReturns the number's id (num_..., used by release_phone_number and as\nfrom_number_id), phone_number, country, number_type, status, cost,\nbalance_remaining and a private number card link (card_url,\ncard_image_url, card_url_expires_at). After the purchase, tell the human\nabout the card: card_message says what to pass on. If the account has an\nowner email, the card link is also emailed there.",
         "operationId": "buy_phone_number",
         "requestBody": {
           "content": {
@@ -1509,7 +1509,7 @@
           "Numbers"
         ],
         "summary": "Attach Existing Number",
-        "description": "Manually attach a number that was bought outside this account.\nEach agent can only have ONE active number.\n\nQuery params:\n  - phone_number: E.164 format (e.g. \"+12125551234\")\n  - agent_id: agent to attach to\n  - country: \"US\" (default) or \"CA\" — both are +1, so say which",
+        "description": "Manually attach a number that was bought outside this account.\nEach agent can only have ONE active number.\n\nQuery params:\n  - phone_number: E.164 format (e.g. \"+12125551234\", or \"+447700900123\" for the UK)\n  - agent_id: agent to attach to\n  - country: \"US\" (default) or \"CA\" — both are +1, so say which — or \"GB\" for a UK number",
         "operationId": "attach_existing_number",
         "security": [
           {
@@ -4124,7 +4124,7 @@
           "country": {
             "type": "string",
             "title": "Country",
-            "description": "Country code for the phone number ('US' or 'CA')",
+            "description": "Country code for the phone number: 'US' or 'CA' (+1), or 'GB' for a UK mobile number (+44 7, voice and SMS; 'UK' is accepted too)",
             "default": "US"
           },
           "number_type": {
@@ -4143,7 +4143,7 @@
               }
             ],
             "title": "Area Code",
-            "description": "For local numbers, the area code the number should be in, written as 3 digits (US e.g. '212' NYC, '415' SF; Canada e.g. '416' Toronto, '604' Vancouver, '514' Montreal); other values make the purchase fail. For tollfree, a prefix such as '800' or '888' narrows the search and other values are ignored. Omit to take any available number."
+            "description": "For local numbers, the area code the number should be in, written as 3 digits (US e.g. '212' NYC, '415' SF; Canada e.g. '416' Toronto, '604' Vancouver, '514' Montreal); other values make the purchase fail. For tollfree, a prefix such as '800' or '888' narrows the search and other values are ignored. Omit to take any available number. Not used for UK (GB) numbers, which have no area code choice."
           },
           "pattern": {
             "anyOf": [
@@ -4155,7 +4155,7 @@
               }
             ],
             "title": "Pattern",
-            "description": "Legacy search: digits the local number must contain, e.g. '555'. Used only for local numbers when area_code is omitted; prefer area_code."
+            "description": "Legacy search: digits the local number must contain, e.g. '555'. Used only for local numbers when area_code is omitted; prefer area_code. Not used for UK (GB) numbers."
           }
         },
         "type": "object",
