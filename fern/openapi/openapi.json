@@ -638,7 +638,7 @@
           "Calls"
         ],
         "summary": "Create Call",
-        "description": "Make an outbound phone call from your AI agent.\n\nDials a real person or business from the agent's number. The agent holds\nthe whole conversation on its own with its system prompt, voice and\ngreeting (or this call's overrides). The call reaches a third party and\nis billed to the account at $0.12 per minute, first minute charged in\nfull, so confirm with the user first. Not idempotent: every successful\ncall dials again.\n\nPrerequisites: an agent with an active number from buy_phone_number\n(HTTP 400 otherwise), plus remaining subscription minutes or at least\n$0.50 of wallet balance (HTTP 402 otherwise). Included minutes are used\nfirst; only uncovered call time is charged to the wallet.\n\nReturns right after dialing with the call id (call_...), agent_id,\nfrom_number, to_number, direction, status and started_at; the call runs\non its own. Check get_call_details for progress and call\nget_call_transcript once status is completed.\n\nTest line: any +1 555 number (e.g. +15555550100) reaches no one. The call\nis not dialled or billed; it returns status 'completed' with test=true\nand a short transcript, and fires call.completed. Use it to test.",
+        "description": "Make an outbound phone call from your AI agent.\n\nDials a real person or business from the agent's number. The agent holds\nthe whole conversation on its own with its system prompt, voice and\ngreeting (or this call's overrides). The call reaches a third party and\nis billed to the account at $0.12 per minute, first minute charged in\nfull, so confirm with the user first. Not idempotent: every successful\ncall dials again.\n\nPrerequisites: an agent with an active number from buy_phone_number\n(HTTP 400 otherwise), plus remaining subscription minutes or at least\n$0.50 of wallet balance (HTTP 402 otherwise). Included minutes are used\nfirst; only uncovered call time is charged to the wallet.\n\nReturns right after dialing with the call id (call_...), agent_id,\nfrom_number, to_number, direction, status and started_at; the call runs\non its own. Check get_call_details for progress and call\nget_call_transcript once status is completed.\n\nTo help the voice during the call, set stay_on_line to true and then loop\non await_call_event: it hands you each question the voice cannot answer.\n\nTest line: any +1 555 number (e.g. +15555550100) reaches no one. The call\nis not dialled or billed; it returns status 'completed' with test=true\nand a short transcript, and fires call.completed. Use it to test.",
         "operationId": "make_outbound_call",
         "security": [
           {
@@ -2019,6 +2019,602 @@
   },
   "components": {
     "schemas": {
+      "AbilitiesReplace": {
+        "properties": {
+          "abilities": {
+            "items": {
+              "$ref": "#/components/schemas/AbilityWrite"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Abilities",
+            "description": "The agent's complete list. Abilities stored but not listed here are removed. At most 24."
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "enum": [
+              "off",
+              "on"
+            ],
+            "title": "Mode",
+            "description": "on: calls use these abilities and nothing is relayed to the runtime as an open question. off: calls behave as before. Omit to leave it as it is."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "abilities"
+        ],
+        "title": "AbilitiesReplace"
+      },
+      "AbilityList": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "description": "on or off."
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "Whether a connector that runs abilities is connected right now. Abilities with binding http do not need one."
+          },
+          "abilities": {
+            "items": {
+              "$ref": "#/components/schemas/AbilityOut"
+            },
+            "type": "array",
+            "title": "Abilities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "connected",
+          "abilities"
+        ],
+        "title": "AbilityList"
+      },
+      "AbilityOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Schema"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "deadline_ms": {
+            "type": "integer",
+            "title": "Deadline Ms"
+          },
+          "side_effects": {
+            "type": "boolean",
+            "title": "Side Effects"
+          },
+          "audience": {
+            "type": "string",
+            "title": "Audience"
+          },
+          "probe_input": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probe Input"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "binding": {
+            "type": "string",
+            "title": "Binding",
+            "default": "connector"
+          },
+          "health": {
+            "type": "string",
+            "title": "Health",
+            "description": "unknown, ok or failing. A failing ability is not used on calls."
+          },
+          "health_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Checked At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "agent_id",
+          "name",
+          "description",
+          "input_schema",
+          "kind",
+          "deadline_ms",
+          "side_effects",
+          "audience",
+          "enabled",
+          "health",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AbilityOut"
+      },
+      "AbilityResultAck": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "live: accepted. unknown: no such run is open (late, repeated or wrong id)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AbilityResultAck"
+      },
+      "AbilityResultIn": {
+        "properties": {
+          "invocation_id": {
+            "type": "string",
+            "title": "Invocation Id",
+            "description": "The invocation_id of the ability.call request."
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "true with data, or false with error."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "The result, when ok is true. Keep it small."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "When ok is false: {\"code\": \"not_found\" | \"invalid_input\" | \"unavailable\" | \"timeout\" | \"failed\", \"message\": \"for your own log\"}. The message is never read to a caller."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "invocation_id",
+          "ok"
+        ],
+        "title": "AbilityResultIn"
+      },
+      "AbilityRunList": {
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AbilityRunOut"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "call_id",
+          "runs"
+        ],
+        "title": "AbilityRunList"
+      },
+      "AbilityRunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "pending, ok, error, timeout or cancelled."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "delivered_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered Via",
+            "description": "For a job: call (spoken on the call) or event."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "agent_id",
+          "name",
+          "kind",
+          "arguments",
+          "status",
+          "created_at"
+        ],
+        "title": "AbilityRunOut"
+      },
+      "AbilityTest": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments",
+            "description": "The input to run it with. It must fit the ability's input_schema."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AbilityTest"
+      },
+      "AbilityTestResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok, error or timeout."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "ok",
+          "status",
+          "latency_ms"
+        ],
+        "title": "AbilityTestResult"
+      },
+      "AbilityWrite": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The ability's name, e.g. 'check_stock'. snake_case: a lowercase letter, then lowercase letters, digits or '_', up to 48 characters."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "description": "What it does and when to use it, in one or two plain sentences. The phone voice reads this to decide when to call the ability, e.g. 'Stock level and price of one product, by product name.'"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Input Schema",
+            "description": "JSON Schema of the input object. Describe each property: the voice fills them from what the caller said. $ref is not allowed."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "quick",
+              "job"
+            ],
+            "title": "Kind",
+            "description": "quick: answers within deadline_ms while the caller waits. job: work that takes longer; it is started, the caller is told, and the result is spoken when it arrives or sent to you as call.job.completed if the caller has hung up.",
+            "default": "quick"
+          },
+          "deadline_ms": {
+            "type": "integer",
+            "maximum": 8000.0,
+            "minimum": 500.0,
+            "title": "Deadline Ms",
+            "description": "Quick abilities only: the longest the handler may take, in milliseconds.",
+            "default": 3000
+          },
+          "side_effects": {
+            "type": "boolean",
+            "title": "Side Effects",
+            "description": "false: a lookup. It may be started early and cancelled if the caller keeps talking. true: it changes something (books, sends, pays). It runs once, only after the caller has finished speaking.",
+            "default": false
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "contacts",
+              "owner"
+            ],
+            "title": "Audience",
+            "description": "Who may trigger it. anyone: every caller. contacts: saved contacts and the owner. owner: only the agent's owner_phone.",
+            "default": "anyone"
+          },
+          "probe_input": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probe Input",
+            "description": "Optional sample input that is safe to run at any time. AgentLine uses it to check the ability still works between calls."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "false keeps it stored but unused.",
+            "default": true
+          },
+          "binding": {
+            "type": "string",
+            "enum": [
+              "connector",
+              "http"
+            ],
+            "title": "Binding",
+            "description": "Where the work runs. connector: a handler in the AgentLine connector on your machine (the connector sends these itself). http: your agent's webhook answers an ability.call request; for agents that run on a server and have no connector.",
+            "default": "connector"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "AbilityWrite"
+      },
       "AccountWebhookConfig": {
         "properties": {
           "url": {
@@ -2243,6 +2839,124 @@
         },
         "type": "object",
         "title": "AgentIdStartRequest"
+      },
+      "AgentListen": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+-\\d+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "The cursor from the last result. Omit on the first request to start from now."
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Wait Seconds",
+            "description": "How long to wait for a question before returning 'waiting'.",
+            "default": 25
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "anyone",
+              "contacts",
+              "owner"
+            ],
+            "title": "Audience",
+            "description": "Whose calls may ask this session. anyone: every caller. contacts: saved contacts and the owner. owner: only the agent's owner_phone.",
+            "default": "anyone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgentListen"
+      },
+      "AgentListenResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "question, or waiting when nothing was asked in time."
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Cursor",
+            "description": "Send this as cursor on the next request."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "With a question: the invocation_id to answer with."
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "With a question: the call's shared state (recent transcript, topic, open requests)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "cursor"
+        ],
+        "title": "AgentListenResult"
       },
       "AgentOut": {
         "properties": {
@@ -2681,6 +3395,188 @@
         "title": "CallContextPush",
         "description": "Body of push_call_context. Extra keys are accepted for runtime SDKs\nthat send context under another name; MCP clients use these two."
       },
+      "CallFactIn": {
+        "properties": {
+          "fact": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Fact",
+            "description": "One thing you checked, in plain words the voice can say, e.g. 'Invoice 114 was paid on Monday.'"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "The id of the open request this answers, from open_requests or a question. Omit for something nobody asked for yet."
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "description": "high, medium or low.",
+            "default": "high"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact"
+        ],
+        "title": "CallFactIn"
+      },
+      "CallListen": {
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Cursor",
+            "description": "The cursor from your last await_call_event result. 0 on the first call.",
+            "default": 0
+          },
+          "answer_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer To",
+            "description": "The request_id of the question you are answering now. Omit when only listening."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "Your answer to that question, in plain words the voice can say to the person. If you cannot find it, say so here."
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Wait Seconds",
+            "description": "How long to wait for the next question before returning 'waiting'.",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CallListen"
+      },
+      "CallListenResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "question: answer it, then call again. waiting: nothing yet, call again now. ended: the call is over, stop."
+          },
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor",
+            "description": "Pass this as cursor on your next call."
+          },
+          "call_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Status",
+            "description": "The call's status, e.g. in-progress."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "With a question: pass it back as answer_to."
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question",
+            "description": "What the voice needs from you."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "description": "With a question: the call's shared state (recent transcript, topic, open requests)."
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller",
+            "description": "Who is on the line."
+          },
+          "answer_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Status",
+            "description": "When you sent an answer: live (the voice has it) or unknown (too late, repeated or wrong request_id)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "cursor"
+        ],
+        "title": "CallListenResult"
+      },
       "CallRequest": {
         "properties": {
           "agent_id": {
@@ -2753,6 +3649,12 @@
             ],
             "title": "Speech Language",
             "description": "Language the person you are calling speaks, for this call ONLY, as a locale such as 'es-419' (Spanish), 'ar-SA' (Arabic), 'fr-FR' or 'en-US'. The agent listens and speaks in it, keeping its voice's gender with a native accent where one exists. Set it for any call not in the agent's own language; omitted, the agent's speech_language applies."
+          },
+          "stay_on_line": {
+            "type": "boolean",
+            "title": "Stay On Line",
+            "description": "true: you will stay on this call. Right after this returns, call await_call_event with the call id and keep calling it until the call ends. When the person asks something the voice does not know, that tool hands you the question and you answer it while they wait. Needs no webhook or connector. false: the voice handles the call alone.",
+            "default": false
           }
         },
         "type": "object",
@@ -2761,6 +3663,154 @@
           "to_number"
         ],
         "title": "CallRequest"
+      },
+      "CallState": {
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Goes up with every change to the state."
+          },
+          "talker": {
+            "$ref": "#/components/schemas/CallStateTalker",
+            "description": "Written by the phone voice only."
+          },
+          "reasoner": {
+            "$ref": "#/components/schemas/CallStateReasoner",
+            "description": "Written by you only."
+          },
+          "answered_requests": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Requests",
+            "description": "After an update: the request ids your facts answered while the voice was waiting."
+          }
+        },
+        "type": "object",
+        "required": [
+          "call_id",
+          "version",
+          "talker",
+          "reasoner"
+        ],
+        "title": "CallState"
+      },
+      "CallStateReasoner": {
+        "properties": {
+          "verified_facts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Verified Facts"
+          },
+          "completed_actions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Completed Actions"
+          },
+          "next_move_hint": {
+            "type": "string",
+            "title": "Next Move Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verified_facts",
+          "completed_actions",
+          "next_move_hint"
+        ],
+        "title": "CallStateReasoner"
+      },
+      "CallStateTalker": {
+        "properties": {
+          "transcript": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Transcript",
+            "description": "The last turns: role (caller or voice) and text."
+          },
+          "active_topic": {
+            "type": "string",
+            "title": "Active Topic",
+            "description": "What the caller said last."
+          },
+          "open_requests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Open Requests",
+            "description": "What the voice has asked of you: id, question and status (open, answered, spoken, failed)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "active_topic",
+          "open_requests"
+        ],
+        "title": "CallStateTalker"
+      },
+      "CallStateUpdate": {
+        "properties": {
+          "verified_facts": {
+            "items": {
+              "$ref": "#/components/schemas/CallFactIn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Verified Facts",
+            "description": "Facts to add. They are kept for the rest of the call."
+          },
+          "completed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Completed Actions",
+            "description": "Things you have finished doing, e.g. 'Booked the table for 7pm.'"
+          },
+          "next_move_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Move Hint",
+            "description": "One short suggestion for what the voice should do next, replacing the last one. An empty string clears it. Omit to leave it as it is."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CallStateUpdate",
+        "description": "Only the owner's AI's part of the state can be written here."
       },
       "ContactCreate": {
         "properties": {
