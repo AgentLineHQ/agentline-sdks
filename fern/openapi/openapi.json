@@ -638,7 +638,7 @@
           "Calls"
         ],
         "summary": "Create Call",
-        "description": "Make an outbound phone call from your AI agent.\n\nDials a real person or business from the agent's number. The agent holds\nthe whole conversation on its own with its system prompt, voice and\ngreeting (or this call's overrides). The call reaches a third party and\nis billed to the account at $0.12 per minute, first minute charged in\nfull, so confirm with the user first. Not idempotent: every successful\ncall dials again.\n\nPrerequisites: an agent with an active number from buy_phone_number\n(HTTP 400 otherwise), plus remaining subscription minutes or at least\n$0.50 of wallet balance (HTTP 402 otherwise). Included minutes are used\nfirst; only uncovered call time is charged to the wallet.\n\nReturns right after dialing with the call id (call_...), agent_id,\nfrom_number, to_number, direction, status and started_at; the call runs\non its own. Check get_call_details for progress and call\nget_call_transcript once status is completed.\n\nTo help the voice during the call, set stay_on_line to true and then loop\non await_call_event: it hands you each question the voice cannot answer.\n\nTest line: any +1 555 number (e.g. +15555550100) reaches no one. The call\nis not dialled or billed; it returns status 'completed' with test=true\nand a short transcript, and fires call.completed. Use it to test.",
+        "description": "Make an outbound phone call from your AI agent.\n\nDials a real person or business from the agent's number. The agent holds\nthe whole conversation on its own with its system prompt, voice and\ngreeting (or this call's overrides). The call reaches a third party and\nis billed to the account at $0.12 per minute, first minute charged in\nfull, so confirm with the user first. Not idempotent: every successful\ncall dials again.\n\nPrerequisites: an agent with an active number from buy_phone_number\n(HTTP 400 otherwise), plus remaining subscription minutes or at least\n$0.50 of wallet balance (HTTP 402 otherwise). Included minutes are used\nfirst; only uncovered call time is charged to the wallet.\n\nReturns right after dialing with the call id (call_...), agent_id,\nfrom_number, to_number, direction, status and started_at; the call runs\non its own. Check get_call_details for progress and call\nget_call_transcript once status is completed.\n\nTo help the voice during the call, loop on await_call_event when the\nresponse says stay_on_line: true. It hands you each question the voice\ncannot answer. That is the default for an agent with no connector or\nwebhook; set stay_on_line to true to force it, false to turn it off.\n\nTest line: any +1 555 number (e.g. +15555550100) reaches no one. The call\nis not dialled or billed; it returns status 'completed' with test=true\nand a short transcript, and fires call.completed. Use it to test.",
         "operationId": "make_outbound_call",
         "security": [
           {
@@ -3087,6 +3087,102 @@
         ],
         "title": "AgentOut"
       },
+      "AgentStandby": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+-\\d+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "The cursor from your last await_incoming_call result. Omit on the first call."
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Wait Seconds",
+            "description": "How long to wait for a call before returning 'waiting'.",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgentStandby"
+      },
+      "AgentStandbyResult": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ringing when someone is calling now, else waiting."
+          },
+          "cursor": {
+            "type": "string",
+            "title": "Cursor",
+            "description": "Send this as cursor on the next call."
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id",
+            "description": "With ringing: the call to pass to await_call_event."
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller"
+          },
+          "ring_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ring Seconds",
+            "description": "With ringing: how long the phone keeps ringing while it waits for you."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "What to do now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "cursor"
+        ],
+        "title": "AgentStandbyResult"
+      },
       "AgentUpdate": {
         "properties": {
           "name": {
@@ -3651,10 +3747,16 @@
             "description": "Language the person you are calling speaks, for this call ONLY, as a locale such as 'es-419' (Spanish), 'ar-SA' (Arabic), 'fr-FR' or 'en-US'. The agent listens and speaks in it, keeping its voice's gender with a native accent where one exists. Set it for any call not in the agent's own language; omitted, the agent's speech_language applies."
           },
           "stay_on_line": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Stay On Line",
-            "description": "true: you will stay on this call. Right after this returns, call await_call_event with the call id and keep calling it until the call ends. When the person asks something the voice does not know, that tool hands you the question and you answer it while they wait. Needs no webhook or connector. false: the voice handles the call alone.",
-            "default": false
+            "description": "Whether you stay on this call. Omit it: you can stay on the call whenever the agent has no connector or webhook that already answers for it, and the response says so with stay_on_line: true. Then call await_call_event with the call id right away and keep calling it until the call ends. When the person asks something the voice does not know, that tool hands you the question and you answer it while they wait. Needs no webhook or connector. true: always stay on this call, even when a connector or webhook is set up. false: never; the voice handles the call alone."
           }
         },
         "type": "object",
@@ -5247,6 +5349,26 @@
         "type": "object",
         "title": "PayDiscoveryBody"
       },
+      "RelaySetting": {
+        "properties": {
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime",
+            "description": "The only runtime whose relay may connect to this agent, as the connector names itself: hermes, openclaw, claude-code, codex or custom. 'none': no relay may connect. null: any runtime, and the first one connected keeps the agent until it goes away."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RelaySetting"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -5349,6 +5471,12 @@
             "type": "boolean",
             "title": "Streams Progress",
             "description": "Pushes partial/progress updates while it works.",
+            "default": false
+          },
+          "call_wake": {
+            "type": "boolean",
+            "title": "Call Wake",
+            "description": "Answers an inbound call's wake. call.received then carries a wake object with the call's listen_url: start listening there at once (the MCP tool await_call_event does it) and answer the voice's questions on that call. The phone keeps ringing for a few seconds while your runtime starts.",
             "default": false
           }
         },
