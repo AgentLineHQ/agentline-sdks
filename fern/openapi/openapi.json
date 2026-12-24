@@ -2669,8 +2669,36 @@
       },
       "Action": {
         "properties": {
+          "recipient_consent": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Consent",
+            "description": "Required for real calls. Only true when the user explicitly confirms the recipient agreed to this individual AI call. No campaigns or unsolicited calls."
+          },
           "operation": {
             "type": "string",
+            "enum": [
+              "create_agent",
+              "update_agent",
+              "delete_agent",
+              "buy_phone_number",
+              "release_phone_number",
+              "make_outbound_call",
+              "hangup_call",
+              "set_account_voice",
+              "reset_account_voice",
+              "delete_webhook",
+              "submit_feedback",
+              "set_webhook",
+              "test_webhook"
+            ],
             "title": "Operation",
             "description": "One of: buy_phone_number, create_agent, delete_agent, delete_webhook, hangup_call, make_outbound_call, release_phone_number, reset_account_voice, set_account_voice, set_webhook, submit_feedback, test_webhook, update_agent"
           },
