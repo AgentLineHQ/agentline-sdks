@@ -2827,6 +2827,20 @@
             ],
             "title": "Owner Phone",
             "description": "Owner's phone number in E.164 format (e.g. '+12125551234'). Calls from this number enter task mode. This is also the only number a live call can be transferred to."
+          },
+          "transfer_ring_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Ring Seconds",
+            "description": "Seconds a live transfer may take to reach the owner, from 10 to 60 (default 25). If the owner has not picked up by then, the caller goes back to the AI agent, which says the owner could not be reached and offers to take a message."
           }
         },
         "additionalProperties": false,
@@ -3099,6 +3113,18 @@
             "title": "Owner Phone",
             "description": "Owner's phone number for task mode and the only live-call transfer destination"
           },
+          "transfer_ring_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Ring Seconds",
+            "description": "Seconds a live transfer may take before the caller goes back to the agent; null means the default (25)"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -3322,6 +3348,20 @@
             ],
             "title": "Owner Phone",
             "description": "Updated owner phone in E.164. Also becomes the only live-call transfer destination."
+          },
+          "transfer_ring_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Ring Seconds",
+            "description": "Seconds a live transfer may take to reach the owner, from 10 to 60 (default 25). If the owner has not picked up by then, the caller goes back to the AI agent, which says the owner could not be reached and offers to take a message. Send null to go back to the default."
           }
         },
         "additionalProperties": false,
