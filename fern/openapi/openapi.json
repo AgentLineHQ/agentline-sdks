@@ -76,7 +76,7 @@
           "Voice"
         ],
         "summary": "Update Account Voice",
-        "description": "Set the account-level default voice for AI phone agents.\n\nThis becomes the default voice for ALL AI agents under this account,\ncontrolling how they sound on phone calls. Individual agents or\nspecific calls can still override this setting.\n\nVoice resolution priority:\n  1. Per-call voice_id (make_outbound_call)\n  2. Agent voice_id (update_agent)\n  3. Account default (this tool)\n  4. System default (Supportive Male)\n\nReturns account_id, default_voice_id (as sent) and resolved_voice_id\n(the UUID it resolves to). An unknown preset or malformed UUID returns\nHTTP 400.",
+        "description": "Set the account-level default voice for AI phone agents.\n\nThis becomes the default voice for ALL AI agents under this account,\ncontrolling how they sound on phone calls. Individual agents or\nspecific calls can still override this setting.\n\nVoice resolution priority:\n  1. Per-call voice_id (make_outbound_call)\n  2. Agent voice_id (update_agent)\n  3. Account default (this tool)\n  4. System default (Supportive Male)\n\nReturns account_id, default_voice_id (as sent) and resolved_voice_id\n(the UUID it resolves to). An unknown voice, or a carrier voice when any\nof the account's numbers cannot speak it, returns HTTP 400.",
         "operationId": "set_account_voice",
         "requestBody": {
           "content": {
@@ -1687,7 +1687,7 @@
           "Voice"
         ],
         "summary": "Get Available Voices",
-        "description": "List every voice an AI phone agent can speak with, with gender, accent and a sample clip.\n\nCovers the dashboard's studio voices and the carrier voices, in many\nlanguages and accents, plus the six built-in shortcuts (female-1..3,\nmale-1..3). Narrow the list with gender ('feminine'/'masculine'),\nlanguage ('fr' or 'fr-CA'), q (accent or style words) or collection.\n\nTo help a human choose, download a voice's sample_url (a public audio\nclip, no API key needed) and share the file in chat so they can listen.\n\nReturns {\"voices\": [...], \"count\", \"collections\", \"languages\",\n\"speaking_speed\", \"default_voice_id\", \"usage_hint\"}. Each voice has\nvoice_id, preset_name (or null), name, tagline, description, gender,\naccent, locale, language, collection, has_preview, sample_url and\nis_default. Pass voice_id (or a preset_name) as voice_id to\ncreate_agent, update_agent, make_outbound_call or set_account_voice.",
+        "description": "List every voice an AI phone agent can speak with, with gender, accent and a sample clip.\n\nLists the studio voices the dashboard shows, in many languages and\naccents, including the six built-in shortcuts (female-1..3, male-1..3).\nEvery number can speak them. Narrow the list with gender\n('feminine'/'masculine'), language ('fr' or 'fr-CA') or q (accent or\nstyle words). collection='carrier' lists the carrier voices instead,\nwhich only older numbers can speak.\n\nTo help a human choose, download a voice's sample_url (a public audio\nclip, no API key needed) and share the file in chat so they can listen.\n\nReturns {\"voices\": [...], \"count\", \"collections\", \"languages\",\n\"speaking_speed\", \"default_voice_id\", \"usage_hint\"}. Each voice has\nvoice_id, preset_name (or null), name, tagline, description, gender,\naccent, locale, language, collection, has_preview, sample_url and\nis_default. Pass voice_id (or a preset_name) as voice_id to\ncreate_agent, update_agent, make_outbound_call or set_account_voice.",
         "operationId": "list_available_voices",
         "parameters": [
           {
@@ -1757,10 +1757,10 @@
                   "type": "null"
                 }
               ],
-              "description": "'standard' (studio voices) or 'carrier' (carrier voices); omit for both.",
+              "description": "Omit for the studio voices ('standard'), which work on every number. 'carrier' lists the carrier voices, which only older numbers can speak.",
               "title": "Collection"
             },
-            "description": "'standard' (studio voices) or 'carrier' (carrier voices); omit for both."
+            "description": "Omit for the studio voices ('standard'), which work on every number. 'carrier' lists the carrier voices, which only older numbers can speak."
           },
           {
             "name": "scope",
