@@ -76,7 +76,7 @@
           "Voice"
         ],
         "summary": "Update Account Voice",
-        "description": "Set the account-level default voice for AI phone agents.\n\nThis becomes the default voice for ALL AI agents under this account,\ncontrolling how they sound on phone calls. Individual agents or\nspecific calls can still override this setting.\n\nVoice resolution priority:\n  1. Per-call voice_id (make_outbound_call)\n  2. Agent voice_id (update_agent)\n  3. Account default (this tool)\n  4. System default (Supportive Male)\n\nReturns account_id, default_voice_id (as sent) and resolved_voice_id\n(the UUID it resolves to). An unknown voice, or a carrier voice when any\nof the account's numbers cannot speak it, returns HTTP 400.",
+        "description": "Set the account-level default voice for AI phone agents.\n\nThis becomes the default voice for ALL AI agents under this account,\ncontrolling how they sound on phone calls. Individual agents or\nspecific calls can still override this setting.\n\nVoice resolution priority:\n  1. Per-call voice_id (make_outbound_call)\n  2. Agent voice_id (update_agent)\n  3. Account default (this tool)\n  4. System default (Supportive Male)\n\nReturns account_id, default_voice_id (as sent) and resolved_voice_id\n(the UUID it resolves to). An unknown voice, or a carrier voice when any\nof the account's numbers cannot speak it, returns HTTP 400. voice_notice\nis set when the account's numbers cannot speak the chosen studio voice:\nread it to the user, because calls will not sound like that voice.",
         "operationId": "set_account_voice",
         "requestBody": {
           "content": {
@@ -203,7 +203,7 @@
           "Agents"
         ],
         "summary": "Get Agent",
-        "description": "Get details of a specific AI voice agent.\n\nReturns the agent's full configuration including system prompt,\nvoice settings, greeting, and transfer number.",
+        "description": "Get details of a specific AI voice agent.\n\nReturns the agent's full configuration including system prompt,\nvoice settings, greeting, and transfer number. voice_notice is present\nonly when the agent's number cannot speak the saved voice: it says what\ncallers hear instead and how to change it.",
         "operationId": "get_agent",
         "security": [
           {
@@ -253,7 +253,7 @@
           "Agents"
         ],
         "summary": "Update Agent",
-        "description": "Update an AI voice agent's configuration.\n\nOverwrites the fields you send; omitted fields keep their values and the\nold values are not kept. Changes apply to the next inbound or outbound\ncall the agent handles; calls already in progress are unaffected.\n\nReturns the full updated agent. Sending no fields, an unknown voice_id or\na transfer_number other than owner_phone returns HTTP 400.",
+        "description": "Update an AI voice agent's configuration.\n\nOverwrites the fields you send; omitted fields keep their values and the\nold values are not kept. Changes apply to the next inbound or outbound\ncall the agent handles; calls already in progress are unaffected.\n\nReturns the full updated agent. Sending no fields, an unknown voice_id or\na transfer_number other than owner_phone returns HTTP 400. If the response\nhas voice_notice, the agent's number cannot speak the saved voice: read it\nto the user, because calls will not sound like the voice they chose.",
         "operationId": "update_agent",
         "security": [
           {
@@ -3826,6 +3826,18 @@
             ],
             "title": "Speech Language",
             "description": "Language the person you are calling speaks, for this call ONLY, as a locale such as 'es-419' (Spanish), 'ar-SA' (Arabic), 'fr-FR' or 'en-US'. The agent listens and speaks in it, keeping its voice's gender with a native accent where one exists. Set it for any call not in the agent's own language; omitted, the agent's speech_language applies."
+          },
+          "speak_first": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speak First",
+            "description": "true: the agent starts its greeting as soon as the call is answered, without waiting for the person to say hello. Use it when you call people who expect the call and hang up on silence. Omitted or false, the agent listens first, which is what lets it tell a person from voicemail or a phone menu before it talks; with true it may start its greeting over a recording, and then carries on from what it hears. No effect on older numbers whose calls the carrier answers."
           },
           "stay_on_line": {
             "anyOf": [
