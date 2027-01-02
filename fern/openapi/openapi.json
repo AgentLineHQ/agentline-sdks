@@ -1812,7 +1812,7 @@
           "Webhooks"
         ],
         "summary": "Get Webhooks",
-        "description": "List the account's per-agent webhook configuration(s).\n\nSecrets are **masked**. Pass `agent_id` to inspect a single agent's webhook.\nThe full secret is only ever shown once, by set_webhook.\n\nReturns {\"webhooks\": [...], \"count\"}: each has agent_id, url, masked\nsecret, signature_header, protocol, capabilities and created_at. An empty\nlist means no webhook is set, so events wait for poll_events. HTTP 404 if\nagent_id is not an agent on this account.",
+        "description": "List the account's per-agent webhook configuration(s).\n\nSecrets are **masked**. Pass `agent_id` to inspect a single agent's webhook.\nThe full secret is only ever shown once, by set_webhook.\n\nReturns {\"webhooks\": [...], \"count\"}: each has agent_id, url, masked\nsecret, signature_header, protocol, capabilities, created_at and status.\nstatus needs_key means the webhook is saved but cannot be reached until\nits key is added: follow next_step. answer_test is the last test_webhook\nresult. An empty list means no webhook is set, so events wait for poll_events. HTTP 404 if\nagent_id is not an agent on this account.",
         "operationId": "get_webhook",
         "security": [
           {
@@ -1869,7 +1869,7 @@
           "Webhooks"
         ],
         "summary": "Set Webhook",
-        "description": "Create or replace an agent's webhook.\n\nThe configured URL receives ALL of that agent's event types — call lifecycle\n(`call.received`, `call.completed`, `call.failed`), SMS (`sms.received`),\nand future events — as signed JSON POSTs. Each agent may have at most one\nwebhook; setting it again replaces the URL. Omitted secret,\nsignature_header, protocol and capabilities keep their current values.\n\nReturns agent_id, url, the full secret (shown only here; get_webhook\nmasks it), signature_header, protocol, capabilities, headers and\ncreated_at. Store the secret to verify the signature header on deliveries.\n\n`headers` adds the receiver's own credential to every delivery, e.g.\n{\"Authorization\": \"Bearer <key>\"} for a Grok Bot (Cursor) webhook routine.",
+        "description": "Create or replace an agent's webhook.\n\nThe configured URL receives ALL of that agent's event types — call lifecycle\n(`call.received`, `call.completed`, `call.failed`), SMS (`sms.received`),\nand future events — as signed JSON POSTs. Each agent may have at most one\nwebhook; setting it again replaces the URL. Omitted secret,\nsignature_header, protocol and capabilities keep their current values.\n\nReturns agent_id, url, the full secret (shown only here; get_webhook\nmasks it), signature_header, protocol, capabilities, headers and\ncreated_at. Store the secret to verify the signature header on deliveries.\n\n`headers` adds the receiver's own credential to every delivery, e.g.\n{\"Authorization\": \"Bearer <key>\"} for a Grok Bot (Cursor) webhook routine.\n\nA Grok Bot routine's key is known only to your human. Never ask for it in\nchat: call this without headers. The webhook is saved with status\nneeds_key, and next_step says how the key is added with the secure card.",
         "operationId": "set_webhook",
         "security": [
           {
@@ -1970,7 +1970,7 @@
           "Webhooks"
         ],
         "summary": "Test Webhook",
-        "description": "Fire a signed `webhook.test` event to the agent's webhook.\n\nUses the exact same event bus (publish_event) that real telephony events use,\nso a successful delivery confirms the entire pipeline is wired correctly.\nReturns 404 if no webhook is configured for the agent.",
+        "description": "Test the agent's webhook with a real signed delivery.\n\nMost receivers get a `webhook.test` event; `sent` is true when the\nreceiver accepted it, and http_status is its real reply.\n\nA Grok Bot (Cursor) routine replies 200 before doing any work, so it gets\na test question instead, shaped like a live caller's `call.utterance` and\nmarked `\"test\": true`. It passes only when the routine answers with\npush_call_context: read answer_test with get_webhook a minute later and\nlook for status answered. A webhook without its key is not called;\nnext_step says how to add the key.\n\nHTTP 404 if no webhook is configured for the agent.",
         "operationId": "test_webhook",
         "security": [
           {
@@ -1988,6 +1988,24 @@
               "title": "Agent Id"
             },
             "description": "Agent (agt_... from list_agents) whose configured webhook should receive the test event."
+          },
+          {
+            "name": "answer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: ask a harmless test question and pass only when an answer comes back. false: send a plain webhook.test event. Omit to let AgentLine choose (the question for a Grok Bot routine).",
+              "title": "Answer"
+            },
+            "description": "true: ask a harmless test question and pass only when an answer comes back. false: send a plain webhook.test event. Omit to let AgentLine choose (the question for a Grok Bot routine)."
           }
         ],
         "responses": {
@@ -5680,7 +5698,7 @@
               }
             ],
             "title": "Headers",
-            "description": "Extra HTTP headers sent with every delivery, as {name: value}. Use this when the receiver needs its own credential: for example {\"Authorization\": \"Bearer <key>\"} for a Grok Bot (Cursor) webhook routine, or an API-key header for n8n, Make or Zapier. Values are returned in full only by this call and masked on reads. Omit to keep the current headers when updating; pass {} to remove them all. At most 10 headers; Content-Type, Host, X-AgentLine-* and the signature header cannot be set here."
+            "description": "Extra HTTP headers sent with every delivery, as {name: value}. Use this when the receiver needs its own credential: for example {\"Authorization\": \"Bearer <key>\"} for a Grok Bot (Cursor) webhook routine, or an API-key header for n8n, Make or Zapier. If you do not have the key, leave this out: the webhook is saved and the response says how your human adds it. Values are returned in full only by this call and masked on reads. Omit to keep the current headers when updating; pass {} to remove them all. At most 10 headers; Content-Type, Host, X-AgentLine-* and the signature header cannot be set here."
           }
         },
         "type": "object",
@@ -5744,6 +5762,55 @@
             ],
             "title": "Created At",
             "description": "When the webhook was last (re)configured"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "ready, or needs_key: the webhook is saved, but it is a Grok Bot (Cursor) routine and its sender key is missing, so events cannot reach it yet. Follow next_step."
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Step",
+            "description": "What to do next, when something is missing."
+          },
+          "key_page_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Page Url",
+            "description": "With needs_key: private link, valid 24 hours, that takes this webhook's sender key. A script POSTs {\"key\": \"...\"} to it after the secure card is filled in, or your human opens it and pastes the key."
+          },
+          "answer_test": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Test",
+            "description": "Result of the last answer test for this URL (see test_webhook). status: waiting, answered, late, no_answer, failed, rejected or unreachable."
           }
         },
         "type": "object",
